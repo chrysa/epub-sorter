@@ -10,7 +10,7 @@ WORKDIR /app
 
 COPY pyproject.toml uv.lock README.md ./
 COPY *.py ./
-RUN uv lock --check && uv sync --locked --extra test
+RUN uv lock --check && uv sync --locked --extra test --no-build
 
 FROM deps AS test
 
