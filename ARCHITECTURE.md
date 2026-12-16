@@ -54,8 +54,8 @@ engine: a Tkinter GUI (default) and a progress-bar CLI.
 Real commands (Makefile / `pyproject.toml` / `Dockerfile.test`):
 
 ```bash
-make install          # pip install -r requirements.txt
-make install-dev      # deps + ruff + mypy
+make install          # uv sync --locked --no-dev
+make install-dev      # uv sync --locked --extra test (+ dev group: ruff, mypy)
 make lint             # ruff check .
 make format           # ruff format .
 make typecheck        # mypy . --ignore-missing-imports
@@ -67,6 +67,6 @@ make ci               # lint + typecheck + test
 ```
 
 Note (docs vs. manifest): `README.md` shows `pip install -e .`, while the
-`Makefile` `install` target runs `pip install -r requirements.txt`; both install
+`Makefile` `install` target runs `uv sync --locked --no-dev`; both install
 the same runtime dependencies. Coverage floor is 85% (`--cov-fail-under=85`),
 scoped to `common.py`; `gui.py`, `main.py`, `cli.py` are omitted from coverage.

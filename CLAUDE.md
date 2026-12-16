@@ -34,7 +34,7 @@ cli.py          CLI entry point (uses Common base class)
 gui.py          Tkinter GUI entry point
 main.py         Script entry point / arg parser
 common.py       Base class: get_processed_epub, get_metadata, rename_author, extract_metadata
-requirements.txt
+uv.lock
 build.ps1       PowerShell script to build .exe via PyInstaller
 Makefile
 GitVersion.yml
@@ -45,7 +45,7 @@ cliff.toml      Changelog generator config
 ## Development workflow
 
 ```bash
-pip install -r requirements.txt
+uv sync --locked --extra test
 
 # CLI usage
 python main.py --epub-path /path/to/epub/folder <command>
