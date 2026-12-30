@@ -63,7 +63,11 @@ test: ## Run tests
 
 docker-test: ## Run tests inside Docker (CI-compatible)
 	docker build -f Dockerfile.test -t epub-sorter-test .
-	docker run --rm epub-sorter-test
+	@docker rm -f epub-sorter-test-run >/dev/null 2>&1 || true
+	@# coverage.xml is copied out even when a test fails; its container paths become the checkout paths SonarCloud reads.
+	@code=0; docker run --name epub-sorter-test-run epub-sorter-test || code=$$?; \
+	docker cp epub-sorter-test-run:/app/coverage.xml coverage.xml && sed -i 's|<source>/app|<source>$(CURDIR)|' coverage.xml; \
+	docker rm epub-sorter-test-run >/dev/null; exit $$code
 
 test-cov: ## Run tests with coverage report
 	$(UV) run --locked pytest tests/ -v --cov=. --cov-report=term-missing --cov-report=xml 2>/dev/null || echo "No tests found"
