@@ -70,3 +70,35 @@ Note (docs vs. manifest): `README.md` shows `pip install -e .`, while the
 `Makefile` `install` target runs `uv sync --locked --no-dev`; both install
 the same runtime dependencies. Coverage floor is 85% (`--cov-fail-under=85`),
 scoped to `common.py`; `gui.py`, `main.py`, `cli.py` are omitted from coverage.
+
+## Inheritance model (FACT)
+
+`Common` is the base dataclass holding all filesystem + metadata logic. `Cli` and `Gui`
+both inherit from it and add a presentation loop. Confirmed in `cli.py` (`class Cli(Common)`)
+and `gui.py` (`class Gui(Common)`).
+
+## Data flow (INFERENCE from `common.py` / `cli.py` / `gui.py`)
+
+1. `detect_epubs()` — `rglob("*.epub")` under `epub_path`, filtered against the managed
+   output folders.
+2. `extract_metadata(epub)` — calls `ebookmeta.get_metadata(path)`; moves the file to the
+   `[processed]` folder on success or `[failed]` on exception; appends a record to
+   `self.data` (dict with `metadata`, `path`, `is_duplicate`, `is_failed`, ...).
+3. `generate_csv()` — writes `epub_metadata.csv` from `self.data`.
+4. Author grouping — `rename_author()` builds an `Author/` sub-directory from
+   `metadata.author_list` and moves the file there.
+5. Duplicate detection — identifiers accumulate in `identifier_list`; any identifier with
+   `count > 1` marks the extra copies as duplicates, moved to `[duplicates]`.
+6. Rename — `rename_file()` renames processed EPUBs from title metadata; collisions go to
+   `[skipped]`.
+7. Metadata update — `update_data()` can call `ebookmeta.set_metadata(...)` to rewrite
+   author/title back into the file (CLI prompts `y/N`).
+
+## Coupling constraints (FACT)
+
+- Coverage is measured only on `common.py`; `gui.py`, `main.py`, `cli.py` are omitted
+  (`pyproject.toml [tool.coverage.run].omit`). The engine is the tested unit; front-ends
+  are thin.
+- Duplicate detection is by exact `metadata.identifier` only — no fuzzy title/author match,
+  no content hashing (FACT: `docs/reference/github-inspiration.md` calls this the weakest
+  point vs. state of the art).
