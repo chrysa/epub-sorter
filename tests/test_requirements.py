@@ -2,40 +2,51 @@
 
 ``tkinter`` ships with the Python standard library. The PyPI distribution
 named ``tk`` is an unrelated third-party package ("TensorKit") and must
-never be installed by ``make install`` or bundled by PyInstaller.
+never be declared in ``pyproject.toml`` nor bundled by PyInstaller.
 """
 
 from __future__ import annotations
 
 import ast
 import re
+import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-REQUIREMENTS = ROOT / "requirements.txt"
+PYPROJECT = ROOT / "pyproject.toml"
 FORBIDDEN = {"tk"}
 
 
-def _requirement_names(text: str) -> set[str]:
+def _requirement_names(requirements: list[str]) -> set[str]:
     names: set[str] = set()
-    for raw in text.splitlines():
-        line = raw.split("#", 1)[0].strip()
-        if not line or line.startswith("-"):
-            continue
-        match = re.match(r"[A-Za-z0-9][A-Za-z0-9._-]*", line)
+    for requirement in requirements:
+        match = re.match(r"[A-Za-z0-9][A-Za-z0-9._-]*", requirement.strip())
         if match:
             names.add(re.sub(r"[-_.]+", "-", match.group(0)).lower())
     return names
 
 
-def test_requirements_do_not_pin_third_party_tk() -> None:
-    names = _requirement_names(REQUIREMENTS.read_text(encoding="utf-8"))
-    assert not names & FORBIDDEN
+def _declared_requirements(text: str) -> list[str]:
+    data = tomllib.loads(text)
+    project = data.get("project", {})
+    groups = [
+        project.get("dependencies", []),
+        *project.get("optional-dependencies", {}).values(),
+        *data.get("dependency-groups", {}).values(),
+    ]
+    return [item for group in groups for item in group if isinstance(item, str)]
+
+
+def test_pyproject_does_not_declare_third_party_tk() -> None:
+    declared = _declared_requirements(PYPROJECT.read_text(encoding="utf-8"))
+    assert declared, "expected dependencies in pyproject.toml"
+    assert not _requirement_names(declared) & FORBIDDEN
 
 
 def test_parser_detects_forbidden_name() -> None:
-    assert "tk" in _requirement_names("tk==0.1.0  # wrong package\n")
-    assert "tk" not in _requirement_names("tkinter-tooltip==1.0\n")
+    declared = _declared_requirements('[project]\ndependencies = ["tk==0.1.0"]\n')
+    assert "tk" in _requirement_names(declared)
+    assert "tk" not in _requirement_names(["tkinter-tooltip==1.0"])
 
 
 def _top_level_imports(source: str) -> set[str]:
@@ -50,7 +61,7 @@ def _top_level_imports(source: str) -> set[str]:
 
 def test_no_module_imports_the_tk_distribution() -> None:
     sources = sorted(ROOT.glob("*.py"))
-    assert sources, "expected the application modules next to requirements.txt"
+    assert sources, "expected the application modules next to pyproject.toml"
     for path in sources:
         imports = _top_level_imports(path.read_text(encoding="utf-8"))
         assert "tk" not in imports, path.name
