@@ -4,6 +4,12 @@
 
 > **Claude Code**: also read `.github/copilot-instructions.md` and `.github/instructions/*.instructions.md` for code specifications.
 
+<!-- Documentation map (root docs, generated 2026-09-25) -->
+> **Documentation map**: `ARCHITECTURE.md` (components, data flow), `REQUIREMENTS.md`
+> (REQ-PROD/REQ-TECH matrix), `TESTING.md` (commands + CI gates), `SECURITY.md`
+> (secret-scan + threat surface), `DECISIONS.md` (ADRs), `REVIEW.md` (audit + doc debt).
+> Note: the "Notes / known issues" list below is stale — see `REVIEW.md` "Contradictions".
+
 ## What does this project do?
 
 Python tool for organizing and deduplicating EPUB ebook libraries. Reads EPUB metadata (author, title, identifier) and performs:
