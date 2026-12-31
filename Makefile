@@ -7,7 +7,7 @@ endif
 # ─── Variables ────────────────────────────────────────────────────────────────
 PROJECT_NAME ?= epub-sorter
 PYTHON       ?= python3
-PIP          ?= pip
+UV           ?= uv
 
 .DEFAULT_GOAL := help
 
@@ -26,13 +26,13 @@ help: ## Display this help message
 # ─── Installation ────────────────────────────────────────────────────────────
 
 install: ## Install dependencies
-	$(PIP) install -r requirements.txt
+	$(UV) sync --locked --no-dev
 
 install-dev: ## Install dev dependencies
-	$(PIP) install -r requirements.txt ruff mypy
+	$(UV) sync --locked --extra test
 
 install-pre-commit: ## Install and configure git pre-commit hooks
-	$(PIP) install --quiet pre-commit
+	$(UV) tool install pre-commit
 	pre-commit install
 	pre-commit autoupdate --bleeding-edge
 
@@ -47,29 +47,33 @@ run-cli: ## Run the CLI
 # ─── Quality ─────────────────────────────────────────────────────────────────
 
 lint: ## Run ruff linting
-	ruff check .
+	$(UV) run --locked ruff check .
 
 format: ## Run ruff formatter
-	ruff format .
+	$(UV) run --locked ruff format .
 
 typecheck: ## Run mypy type checking
-	mypy . --ignore-missing-imports
+	$(UV) run --locked mypy . --ignore-missing-imports
 
 dev: ## Run GUI in dev mode
 	$(PYTHON) gui.py
 
 test: ## Run tests
-	pytest tests/ -v 2>/dev/null || echo "No tests found"
+	$(UV) run --locked pytest tests/ -v 2>/dev/null || echo "No tests found"
 
 docker-test: ## Run tests inside Docker (CI-compatible)
 	docker build -f Dockerfile.test -t epub-sorter-test .
-	docker run --rm epub-sorter-test
+	@docker rm -f epub-sorter-test-run >/dev/null 2>&1 || true
+	@# coverage.xml is copied out even when a test fails; its container paths become the checkout paths SonarCloud reads.
+	@code=0; docker run --name epub-sorter-test-run epub-sorter-test || code=$$?; \
+	docker cp epub-sorter-test-run:/app/coverage.xml coverage.xml && sed -i 's|<source>/app|<source>$(CURDIR)|' coverage.xml; \
+	docker rm epub-sorter-test-run >/dev/null; exit $$code
 
 test-cov: ## Run tests with coverage report
-	pytest tests/ -v --cov=. --cov-report=term-missing --cov-report=xml 2>/dev/null || echo "No tests found"
+	$(UV) run --locked pytest tests/ -v --cov=. --cov-report=term-missing --cov-report=xml 2>/dev/null || echo "No tests found"
 
 build: ## Package as executable via PyInstaller
-	pyinstaller --onefile main.py
+	$(UV) run --locked --extra build pyinstaller --onefile main.py
 
 pre-commit: ## Run pre-commit on all files
 	pre-commit run --all-files
@@ -78,5 +82,8 @@ clean: ## Clean build artifacts
 	find . -type d -name "__pycache__" -exec rm -rf {{}} + 2>/dev/null || true
 	rm -rf .pytest_cache .mypy_cache .ruff_cache
 
-.PHONY: ci
-ci: lint typecheck test  ## CI: run all checks (lint + typecheck + test)
+.PHONY: lock-check ci
+lock-check: ## Check uv.lock is up to date with pyproject.toml
+	$(UV) lock --check
+
+ci: lock-check lint typecheck test  ## CI: run all checks (lint + typecheck + test)
