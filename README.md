@@ -20,7 +20,7 @@ It ships two front-ends over the shared `Common` engine: a Tkinter **GUI**
 ## Usage
 
 ```bash
-pip install -e .
+uv sync --locked
 
 # GUI (default)
 python main.py --epub-path /path/to/epub/folder
